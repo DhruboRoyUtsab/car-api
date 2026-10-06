@@ -12,8 +12,12 @@ import {
 import { CreateUserDto } from './dtos/create-user.dto.js';
 import { UsersService } from './users.service.js';
 import { UpdateUserDto } from './dtos/update-user.dto.js';
+import { Serialize } from '../interceptors/serialize.intercepter.js';
+import { UserDto } from './dtos/user.dto.js';
+
 
 @Controller('auth')
+@Serialize(UserDto) 
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
