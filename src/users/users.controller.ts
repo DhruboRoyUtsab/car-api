@@ -7,23 +7,26 @@ import {
   Post,
   Body,
   Delete,
-  NotFoundException
+  NotFoundException,
 } from '@nestjs/common';
 import { CreateUserDto } from './dtos/create-user.dto.js';
 import { UsersService } from './users.service.js';
 import { UpdateUserDto } from './dtos/update-user.dto.js';
 import { Serialize } from '../interceptors/serialize.intercepter.js';
 import { UserDto } from './dtos/user.dto.js';
-
+import { AuthService } from './auth.service.js';
 
 @Controller('auth')
-@Serialize(UserDto) 
+@Serialize(UserDto)
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private usersService: UsersService,
+    private authService: AuthService,
+  ) {}
 
   @Post('/signup')
   createUser(@Body() body: CreateUserDto) {
-    this.usersService.create(body.email, body.password);
+    return this.authService.signup(body.email, body.password);
   }
 
   @Get('/:id')
