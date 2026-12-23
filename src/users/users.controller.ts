@@ -1,20 +1,20 @@
 import {
+  Body,
   Controller,
+  Post,
   Get,
   Patch,
+  Delete,
   Param,
   Query,
-  Post,
-  Body,
-  Delete,
   NotFoundException,
   Session,
   UseGuards,
 } from '@nestjs/common';
 import { CreateUserDto } from './dtos/create-user.dto.js';
-import { UsersService } from './users.service.js';
 import { UpdateUserDto } from './dtos/update-user.dto.js';
-import { Serialize } from '../interceptors/serialize.intercepter.js';
+import { UsersService } from './users.service.js';
+import { Serialize } from '../interceptors/serialize.interceptor.js';
 import { UserDto } from './dtos/user.dto.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
@@ -58,7 +58,7 @@ export class UsersController {
   async findUser(@Param('id') id: string) {
     const user = await this.usersService.findOne(parseInt(id));
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException('user not found');
     }
     return user;
   }
@@ -68,13 +68,13 @@ export class UsersController {
     return this.usersService.find(email);
   }
 
-  @Patch('/:id')
-  updateUser(@Param('id') id: string, @Body() body: UpdateUserDto) {
-    return this.usersService.update(parseInt(id), body);
-  }
-
   @Delete('/:id')
   removeUser(@Param('id') id: string) {
     return this.usersService.remove(parseInt(id));
+  }
+
+  @Patch('/:id')
+  updateUser(@Param('id') id: string, @Body() body: UpdateUserDto) {
+    return this.usersService.update(parseInt(id), body);
   }
 }

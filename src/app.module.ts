@@ -1,14 +1,14 @@
-import { MiddlewareConsumer, Module, ValidationPipe } from '@nestjs/common';
+import { Module, ValidationPipe, MiddlewareConsumer } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import cookieSession from 'cookie-session';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
 import { ReportsModule } from './reports/reports.module.js';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './users/user.entity.js';
 import { Report } from './reports/report.entity.js';
-import cookieSession from 'cookie-session';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 
 @Module({
   imports: [
@@ -52,7 +52,7 @@ export class AppModule {
     consumer
       .apply(
         cookieSession({
-          keys: ['asdasd'],
+          keys: ['asdfasfd'],
         }),
       )
       .forRoutes('*');

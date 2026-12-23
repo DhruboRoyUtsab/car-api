@@ -1,11 +1,13 @@
 import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
   AfterInsert,
   AfterRemove,
   AfterUpdate,
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  OneToMany,
 } from 'typeorm';
+import { Report } from '../reports/report.entity.js';
 
 @Entity()
 export class User {
@@ -18,18 +20,24 @@ export class User {
   @Column()
   password: string;
 
+  @Column({ default: true })
+  admin: boolean;
+
+  @OneToMany(() => Report, (report) => report.user)
+  reports: Report[];
+
   @AfterInsert()
   logInsert() {
-    console.log(`Inserted user with id: ${this.id}`);
+    console.log('Inserted User with id', this.id);
   }
 
   @AfterUpdate()
   logUpdate() {
-    console.log(`Updated user with id: ${this.id}`);
+    console.log('Updated User with id', this.id);
   }
 
   @AfterRemove()
   logRemove() {
-    console.log(`Removed user with id: ${this.id}`);
+    console.log('Removed User with id', this.id);
   }
 }
