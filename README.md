@@ -1,37 +1,41 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# car-api
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+A REST API for car valuation reports, built with [NestJS](https://docs.nestjs.com), TypeORM, and SQLite (via `better-sqlite3`).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Features:
 
-## Description
+- Email/password auth with salted `scrypt` hashing and cookie-based sessions (`cookie-session`)
+- User CRUD (find, update, delete)
+- Car reports with an admin approval flow
+- Price estimation based on similar approved reports
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Requirements
 
-## Project setup
+- Node.js 20+ (ESM project)
+
+## Setup
 
 ```bash
 $ npm install
 ```
 
-## Compile and run the project
+The app loads its environment from `.env.${NODE_ENV}` (see `src/app.module.ts`). Both files are gitignored, so create them locally:
+
+`.env.development`
+
+```
+DB_NAME=db.sqlite
+```
+
+`.env.test`
+
+```
+DB_NAME=test.sqlite
+```
+
+SQLite databases are created automatically on first run (`synchronize: true`).
+
+## Running
 
 ```bash
 # development
@@ -40,79 +44,93 @@ $ npm run start
 # watch mode
 $ npm run start:dev
 
-# production mode
+# debug mode
+$ npm run start:debug
+
+# production (build first)
+$ npm run build
 $ npm run start:prod
 ```
 
-## Run tests
+The server listens on `http://localhost:3000`.
+
+> For production, set `NODE_ENV` accordingly (e.g. `cross-env NODE_ENV=production npm run start:prod`) and provide a matching `.env.production` file — otherwise no env file is loaded.
+
+## API
+
+All requests/responses are JSON. Sessions use a signed cookie — send the `Set-Cookie` value from signup/signin back on subsequent requests. Responses are serialized through DTOs (e.g. users return only `id` and `email`; reports include `userId` instead of the full user).
+
+### Auth — `/auth`
+
+| Method | Path            | Auth required | Body / Query                        | Description                          |
+| ------ | --------------- | ------------- | ----------------------------------- | ------------------------------------ |
+| POST   | `/auth/signup`  | —             | `{ "email", "password" }`           | Create user and start a session      |
+| POST   | `/auth/signin`  | —             | `{ "email", "password" }`           | Sign in and start a session          |
+| POST   | `/auth/signout` | —             | —                                   | Clear the session                    |
+| GET    | `/auth/whoami`  | Session       | —                                   | Currently signed-in user             |
+| GET    | `/auth/:id`     | —             | —                                   | User by id                           |
+| GET    | `/auth?email=`  | —             | `email`                             | All users with a given email         |
+| PATCH  | `/auth/:id`     | —             | `{ "email"?, "password"? }`         | Update user                          |
+| DELETE | `/auth/:id`     | —             | —                                   | Delete user                          |
+
+### Reports — `/reports`
+
+| Method | Path            | Auth required | Body / Query                                                                     | Description                          |
+| ------ | --------------- | ------------- | -------------------------------------------------------------------------------- | ------------------------------------ |
+| GET    | `/reports`      | —             | `make`, `model`, `lng`, `lat`, `year`, `mileage`                                  | Estimate price from approved reports |
+| POST   | `/reports`      | Session       | `{ "make", "model", "year", "mileage", "lng", "lat", "price" }`                   | Create a report (unapproved)         |
+| PATCH  | `/reports/:id`  | Admin         | `{ "approved": true \| false }`                                                   | Approve/reject a report              |
+
+Validation (enforced by a global `ValidationPipe` with whitelisting):
+
+- `year`: integer, 1930–2050 · `mileage` / `price`: 0–1,000,000
+- Estimate query params are strings and are transformed to numbers automatically
+- The estimate returns `{ "price": <average> }`, or `null` when no approved reports match
+
+> Note: the `admin` column defaults to `true`, so new users can approve reports out of the box. Change the default in `src/users/user.entity.ts` if that's not what you want.
+
+## Tests
+
+Tests run with [Vitest](https://vitest.dev) (`NODE_ENV=test`).
 
 ```bash
 # unit tests
 $ npm run test
 
-# e2e tests
+# e2e tests (boots the real app against test.sqlite; DB is reset between tests)
 $ npm run test:e2e
 
-# test coverage
+# coverage
 $ npm run test:cov
+
+# lint (oxlint, type-aware)
+$ npm run lint
 ```
 
-## Deployment
+## Manual requests
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+HTTP files for [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client)-style tools live at `src/users/requests.http` and `src/reports/requests.http`.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Project structure
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+```
+src/
+├── main.ts                  # bootstrap (Express app, port 3000)
+├── app.module.ts            # root module: TypeORM, config, session middleware, global pipe
+├── users/                   # /auth routes, AuthService (hashing), UsersService, entities, DTOs
+│   ├── middlewares/         # resolves the session user into req.currentUser
+│   └── decorators/          # @CurrentUser() param decorator
+├── reports/                 # /reports routes, estimate query, approval flow
+├── guards/                  # AuthGuard (session), AdminGuard (admin flag)
+└── interceptors/            # @Serialize() response DTO interceptor
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Notes
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. Create a free account at [observe.nestjs.com](https://observe.nestjs.com), add an application, and paste the generated app key and secret into the `ObserveModule.forRoot()` call in `src/app.module.ts`.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+- Pure ESM (`"type": "module"`, `module`/`moduleResolution: nodenext`) — relative imports in TypeScript use `.js` extensions.
+- Database access goes through TypeORM's `better-sqlite3` driver.
+- Session cookie keys are hardcoded in `src/app.module.ts` — move them to env config before any real deployment.
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Private project — unlicensed.
